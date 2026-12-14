@@ -1,0 +1,4 @@
+bugfixes:
+  - >-
+    win_security_policy - Remove the temp ``secedit.ini`` file stored in the temp directory once read -
+    https://github.com/ansible-collections/community.windows/issues/696
