@@ -11,6 +11,11 @@ short_description: Show the attached disks and disk information of the target ho
 description:
    - With the module you can retrieve and output detailed information about the attached disks of the target and
      its volumes and partitions if existent.
+deprecated:
+    removed_in: 4.0.0
+    why: >-
+      This module has been deprecated and an alternative supported module is available in the C(ansible.windows) collection.
+    alternative: Use M(ansible.windows.win_disk_info) instead.
 requirements:
    - Windows 8.1 / Windows 2012 (NT 6.2)
 notes:
