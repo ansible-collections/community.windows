@@ -52,6 +52,10 @@ plugin_routing:
       deprecation:
         removal_version: 4.0.0
         warning_text: Use microsoft.iis.website instead.
+    win_disk_facts:
+      deprecation:
+        removal_version: 4.0.0
+        warning_text: Use ansible.windows.win_disk_info instead.
     # Tombstone these redirections when 4.0.0 is released
     win_audit_policy_system:
       deprecation:
@@ -118,6 +122,16 @@ plugin_routing:
         removal_version: 4.0.0
         warning_text: win_firewall will be removed in a future release of this collection. Use ansible.windows.win_firewall instead.
       redirect: ansible.windows.win_firewall
+    win_firewall_rule:
+      deprecation:
+        removal_version: 4.0.0
+        warning_text: win_firewall_rule will be removed in a future release of this collection. Use ansible.windows.win_firewall_rule instead.
+      redirect: ansible.windows.win_firewall_rule
+    win_format:
+      deprecation:
+        removal_version: 4.0.0
+        warning_text: win_format will be removed in a future release of this collection. Use ansible.windows.win_format instead.
+      redirect: ansible.windows.win_format
     win_hosts:
       deprecation:
         removal_version: 4.0.0
@@ -138,6 +152,16 @@ plugin_routing:
         removal_version: 4.0.0
         warning_text: win_inet_proxy will be removed in a future release of this collection. Use ansible.windows.win_inet_proxy instead.
       redirect: ansible.windows.win_inet_proxy
+    win_initialize_disk:
+      deprecation:
+        removal_version: 4.0.0
+        warning_text: win_initialize_disk will be removed in a future release of this collection. Use ansible.windows.win_initialize_disk instead.
+      redirect: ansible.windows.win_initialize_disk
+    win_lineinfile:
+      deprecation:
+        removal_version: 4.0.0
+        warning_text: win_lineinfile will be removed in a future release of this collection. Use ansible.windows.win_lineinfile instead.
+      redirect: ansible.windows.win_lineinfile
     win_listen_ports_facts:
       deprecation:
         removal_version: 4.0.0
@@ -148,6 +172,11 @@ plugin_routing:
         removal_version: 4.0.0
         warning_text: win_mapped_drive will be removed in a future release of this collection. Use ansible.windows.win_mapped_drive instead.
       redirect: ansible.windows.win_mapped_drive
+    win_partition:
+      deprecation:
+        removal_version: 4.0.0
+        warning_text: win_partition will be removed in a future release of this collection. Use ansible.windows.win_partition instead.
+      redirect: ansible.windows.win_partition
     win_product_facts:
       deprecation:
         removal_version: 4.0.0
@@ -163,6 +192,16 @@ plugin_routing:
         removal_version: 4.0.0
         warning_text: win_route will be removed in a future release of this collection. Use ansible.windows.win_route instead.
       redirect: ansible.windows.win_route
+    win_scheduled_task:
+      deprecation:
+        removal_version: 4.0.0
+        warning_text: win_scheduled_task will be removed in a future release of this collection. Use ansible.windows.win_scheduled_task instead.
+      redirect: ansible.windows.win_scheduled_task
+    win_scheduled_task_stat:
+      deprecation:
+        removal_version: 4.0.0
+        warning_text: win_scheduled_task_stat will be removed in a future release of this collection. Use ansible.windows.win_scheduled_task_info instead.
+      redirect: ansible.windows.win_scheduled_task_info
     win_timezone:
       deprecation:
         removal_version: 4.0.0

@@ -28,7 +28,7 @@
   ansible.windows.win_command: diskpart.exe /s {{ remote_tmp_dir }}\partition_creation_script.txt
 
 - name: Format T with NTFS
-  win_format:
+  ansible.windows.win_format:
     drive_letter: T
     file_system: ntfs
 

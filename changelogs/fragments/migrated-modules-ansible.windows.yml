@@ -1,0 +1,27 @@
+minor_changes:
+  - Raised the minimum ``ansible.windows`` dependency to ``>=3.9.2`` which contains the modules migrated from this collection.
+deprecated_features:
+  - >-
+    win_disk_facts - Deprecated module, use ``ansible.windows.win_disk_info`` instead as the module will be removed in 4.0.0.
+    Note the replacement module returns a ``disks`` list rather than setting Ansible facts.
+  - >-
+    win_firewall_rule - Deprecated module and will be redirected to ``ansible.windows.win_firewall_rule``. Use
+    ``ansible.windows.win_firewall_rule`` instead as the redirection will be removed in 4.0.0
+  - >-
+    win_format - Deprecated module and will be redirected to ``ansible.windows.win_format``. Use
+    ``ansible.windows.win_format`` instead as the redirection will be removed in 4.0.0
+  - >-
+    win_initialize_disk - Deprecated module and will be redirected to ``ansible.windows.win_initialize_disk``. Use
+    ``ansible.windows.win_initialize_disk`` instead as the redirection will be removed in 4.0.0
+  - >-
+    win_lineinfile - Deprecated module and will be redirected to ``ansible.windows.win_lineinfile``. Use
+    ``ansible.windows.win_lineinfile`` instead as the redirection will be removed in 4.0.0
+  - >-
+    win_partition - Deprecated module and will be redirected to ``ansible.windows.win_partition``. Use
+    ``ansible.windows.win_partition`` instead as the redirection will be removed in 4.0.0
+  - >-
+    win_scheduled_task - Deprecated module and will be redirected to ``ansible.windows.win_scheduled_task``. Use
+    ``ansible.windows.win_scheduled_task`` instead as the redirection will be removed in 4.0.0
+  - >-
+    win_scheduled_task_stat - Deprecated module and will be redirected to ``ansible.windows.win_scheduled_task_info``. Use
+    ``ansible.windows.win_scheduled_task_info`` instead as the redirection will be removed in 4.0.0

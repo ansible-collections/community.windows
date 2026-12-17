@@ -1,4 +1,4 @@
 collections:
   - name: ansible.windows
-    version: '>=3.0.0,<4.0.0'
+    version: '>=3.9.2,<4.0.0'
   - name: chocolatey.chocolatey
