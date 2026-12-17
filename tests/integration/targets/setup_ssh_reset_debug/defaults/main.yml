@@ -1,0 +1,12 @@
+---
+ssh_debug_path: C:\ansible\ssh_debug
+
+ssh_debug_progress_script: |
+  param ([string]$Path, [string]$Message)
+
+  $Ansible.Changed = $false
+  $procs = Get-Process -Name sshd, sshd-session, sshd-auth -ErrorAction SilentlyContinue |
+      ForEach-Object { "$($_.Name)[$($_.Id)]" }
+  $line = "{0} {1} | sshd: {2}" -f (Get-Date -Format o), $Message, ($procs -join ' ')
+  Add-Content -LiteralPath $Path -Value $line
+  $line

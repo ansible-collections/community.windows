@@ -1,0 +1,18 @@
+---
+- name: record loop start time
+  set_fact:
+    repro_start: "{{ now(utc=true, fmt='%s') }}"
+
+- name: run repro iterations
+  include_tasks: iteration.yml
+  loop: '{{ range(1, repro_max_iterations + 1) | list }}'
+  loop_control:
+    loop_var: repro_iteration
+  when: (now(utc=true, fmt='%s') | int) - (repro_start | int) < repro_duration_seconds
+
+- name: log loop complete
+  ansible.windows.win_powershell:
+    parameters:
+      Path: '{{ ssh_debug_path }}\progress.log'
+      Message: 'all iterations complete'
+    script: '{{ ssh_debug_progress_script }}'
