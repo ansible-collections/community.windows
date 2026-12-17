@@ -26,6 +26,21 @@
   notify: remove plugin registration
 
 - block:
+    - name: generate test user credentials for runas tests
+      set_fact:
+        test_user_name: ansible-{{ lookup('password', '/dev/null chars=ascii_lowercase,digits length=8') }}
+        test_user_pass: "{{ lookup('password', '/dev/null chars=ascii_letters,digits length=24') }}Aa1!"
+
+    - name: create test user
+      ansible.windows.win_user:
+        name: '{{ test_user_name }}'
+        password: '{{ test_user_pass }}'
+        password_never_expires: true
+        state: present
+        groups_action: add
+        groups:
+          - Users
+
     - ansible.windows.setup:
         gather_subset:
           - '!all'
@@ -41,3 +56,9 @@
       ignore_errors: yes
       # sometimes this fails because the connection was interrupted
       # it doesn't matter because it's still successful
+
+    - name: remove test user
+      ansible.windows.win_user:
+        name: '{{ test_user_name }}'
+        state: absent
+      when: test_user_name is defined

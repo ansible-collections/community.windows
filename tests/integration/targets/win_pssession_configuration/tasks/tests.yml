@@ -296,8 +296,8 @@
 
 - name: "RunAs Tests"
   vars:
-    runas_user: "{{ ansible_user }}"
-    runas_pass: "{{ ansible_password | default(ansible_test_connection_password) }}"
+    runas_user: "{{ test_user_name }}"
+    runas_pass: "{{ test_user_pass }}"
   block:
     - name: Change runas credential (check)
       win_pssession_configuration:
