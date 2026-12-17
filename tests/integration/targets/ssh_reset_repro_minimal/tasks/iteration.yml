@@ -1,0 +1,73 @@
+---
+- name: log iteration start
+  ansible.windows.win_powershell:
+    parameters:
+      Path: '{{ ssh_debug_path }}\progress.log'
+      Message: 'iteration {{ repro_iteration }} start'
+    script: '{{ ssh_debug_progress_script }}'
+
+- name: restart sshd
+  ansible.windows.win_service:
+    name: sshd
+    state: restarted
+
+- meta: reset_connection
+
+- name: run some ordinary tasks over the new connection
+  ansible.windows.win_shell: Get-Service -Name sshd | Select-Object -ExpandProperty Status
+  loop: '{{ range(repro_filler_tasks) | list }}'
+
+- name: create test folders
+  ansible.windows.win_file:
+    path: '{{ repro_path }}\{{ item }}'
+    state: directory
+  loop:
+    - Modules
+    - Tests
+
+- name: add custom location to the PSModulePath
+  ansible.windows.win_path:
+    name: PSModulePath
+    scope: machine
+    state: present
+    elements:
+      - '{{ repro_path }}\Modules'
+
+- name: log before reset_connection (1)
+  ansible.windows.win_powershell:
+    parameters:
+      Path: '{{ ssh_debug_path }}\progress.log'
+      Message: 'iteration {{ repro_iteration }} before reset_connection 1'
+    script: '{{ ssh_debug_progress_script }}'
+
+- meta: reset_connection
+
+- name: copy test files
+  ansible.windows.win_copy:
+    src: files/
+    dest: '{{ repro_path }}\Tests'
+
+- name: use the files
+  ansible.windows.win_shell: Get-ChildItem -LiteralPath '{{ repro_path }}\Tests' | Measure-Object | Select-Object -ExpandProperty Count
+
+- name: remove custom location from the PSModulePath
+  ansible.windows.win_path:
+    name: PSModulePath
+    scope: machine
+    state: absent
+    elements:
+      - '{{ repro_path }}\Modules'
+
+- name: log before reset_connection (2)
+  ansible.windows.win_powershell:
+    parameters:
+      Path: '{{ ssh_debug_path }}\progress.log'
+      Message: 'iteration {{ repro_iteration }} before reset_connection 2'
+    script: '{{ ssh_debug_progress_script }}'
+
+- meta: reset_connection
+
+- name: delete test folder
+  ansible.windows.win_file:
+    path: '{{ repro_path }}'
+    state: absent

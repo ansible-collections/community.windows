@@ -1,0 +1,4 @@
+windows
+shippable/windows/group98
+needs/target/win_nssm
+needs/target/win_pester

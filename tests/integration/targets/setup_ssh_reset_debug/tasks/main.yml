@@ -1,0 +1,128 @@
+---
+- name: resolve the public IP of the host on the controller
+  set_fact:
+    ssh_debug_ip: >-
+      {{ lookup('pipe', 'python3 -c "import socket, sys; print(socket.gethostbyname(sys.argv[1]))" ' ~ (ansible_host | quote), errors='warn') | default('', true) }}
+
+- name: generate RDP debug user credentials
+  set_fact:
+    ssh_debug_rdp_user: dbg-{{ lookup('password', '/dev/null chars=ascii_lowercase,digits length=10') }}
+    ssh_debug_rdp_pass: "{{ lookup('password', '/dev/null chars=ascii_letters,digits length=24') }}Aa1!"
+
+- name: create RDP debug user
+  ansible.windows.win_user:
+    name: '{{ ssh_debug_rdp_user }}'
+    password: '{{ ssh_debug_rdp_pass }}'
+    password_never_expires: true
+    update_password: always
+    state: present
+    groups_action: add
+    groups:
+      - Administrators
+      - Remote Desktop Users
+
+- name: output connection details (base64 encoded JSON)
+  debug:
+    msg: >-
+      SSH_DEBUG_CONNECTION_DETAILS={{ {
+        'host': ansible_host,
+        'ip': ssh_debug_ip,
+        'ssh_port': ansible_port | default(22),
+        'rdp_port': 3389,
+        'rdp_username': ssh_debug_rdp_user,
+        'rdp_password': ssh_debug_rdp_pass,
+        'admin_username': ansible_user,
+        'admin_password': ansible_password | default(ansible_test_connection_password | default('')),
+      } | to_json | b64encode }}
+
+- name: create debug directory
+  ansible.windows.win_file:
+    path: '{{ ssh_debug_path }}'
+    state: directory
+
+- name: record initial sshd and host state
+  ansible.windows.win_powershell:
+    parameters:
+      Path: '{{ ssh_debug_path }}\initial_state.txt'
+    script: |
+      param ([string]$Path)
+
+      $Ansible.Changed = $false
+      & {
+          "=== $(Get-Date -Format o)"
+          "=== PSVersionTable"
+          $PSVersionTable | Out-String
+          "=== OS"
+          Get-CimInstance Win32_OperatingSystem | Select-Object Caption, Version, BuildNumber, LastBootUpTime | Out-String
+          "=== sshd service"
+          Get-CimInstance Win32_Service -Filter "Name='sshd'" | Select-Object * | Out-String
+          "=== sshd failure actions"
+          sc.exe qfailure sshd
+          "=== sshd binary"
+          Get-Item -LiteralPath (Get-CimInstance Win32_Service -Filter "Name='sshd'").PathName.Trim('"').Split('"')[0] -ErrorAction SilentlyContinue |
+              Select-Object FullName, @{N = 'Version'; E = { $_.VersionInfo.ProductVersion } } | Out-String
+          "=== HKLM:\SOFTWARE\OpenSSH"
+          Get-ItemProperty -LiteralPath HKLM:\SOFTWARE\OpenSSH -ErrorAction SilentlyContinue | Out-String
+          "=== sshd_config"
+          Get-Content -LiteralPath C:\ProgramData\ssh\sshd_config -ErrorAction SilentlyContinue
+      } *>&1 | Out-File -LiteralPath $Path -Encoding utf8
+
+      Get-Content -LiteralPath $Path -Raw
+
+- name: enable sshd debug logging to C:\ProgramData\ssh\logs\sshd.log
+  community.windows.win_lineinfile:
+    path: C:\ProgramData\ssh\sshd_config
+    regexp: '{{ item.regexp }}'
+    line: '{{ item.line }}'
+    insertbefore: BOF
+  loop:
+    - regexp: '^#?\s*SyslogFacility\s'
+      line: SyslogFacility LOCAL0
+    - regexp: '^#?\s*LogLevel\s'
+      line: LogLevel DEBUG3
+
+- name: create the sshd state watcher script
+  ansible.windows.win_copy:
+    src: watch.ps1
+    dest: '{{ ssh_debug_path }}\watch.ps1'
+
+- name: start the sshd state watcher as a SYSTEM scheduled task
+  ansible.windows.win_powershell:
+    parameters:
+      Script: '{{ ssh_debug_path }}\watch.ps1'
+      LogPath: '{{ ssh_debug_path }}\watch.log'
+    script: |
+      param ([string]$Script, [string]$LogPath)
+
+      $name = 'AnsibleSshDebugWatcher'
+      $existing = Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
+      if ($existing) {
+          $Ansible.Changed = $false
+          if ($existing.State -ne 'Running') {
+              Start-ScheduledTask -TaskName $name
+              $Ansible.Changed = $true
+          }
+          return
+      }
+
+      $action = New-ScheduledTaskAction -Execute powershell.exe -Argument (
+          "-NoProfile -ExecutionPolicy Bypass -File `"$Script`" -LogPath `"$LogPath`"")
+      $principal = New-ScheduledTaskPrincipal -UserId SYSTEM -LogonType ServiceAccount -RunLevel Highest
+      $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+      $trigger = New-ScheduledTaskTrigger -AtStartup
+      $null = Register-ScheduledTask -TaskName $name -Action $action -Principal $principal -Settings $settings -Trigger $trigger
+      Start-ScheduledTask -TaskName $name
+
+- name: restart sshd to apply the logging config
+  ansible.windows.win_service:
+    name: sshd
+    state: restarted
+
+- meta: reset_connection
+
+- name: log setup complete
+  ansible.windows.win_powershell:
+    parameters:
+      Path: '{{ ssh_debug_path }}\progress.log'
+      Message: 'setup complete'
+    script: '{{ ssh_debug_progress_script }}'

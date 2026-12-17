@@ -1,0 +1,5 @@
+---
+repro_duration_seconds: 2100
+repro_max_iterations: 300
+repro_filler_tasks: 10
+repro_path: C:\ansible\ssh_repro
