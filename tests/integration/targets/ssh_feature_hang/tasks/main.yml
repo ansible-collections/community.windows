@@ -1,38 +1,9 @@
 ---
-- name: resolve the IP of the host on the controller
-  set_fact:
-    feature_debug_ip: >-
-      {{ lookup('pipe', 'python3 -c "import socket, sys; print(socket.gethostbyname(sys.argv[1]))" ' ~ (ansible_host | quote), errors='warn') | default('', true) }}
+- meta: reset_connection
 
-- name: generate RDP debug user credentials
-  set_fact:
-    feature_debug_rdp_user: dbg-{{ lookup('password', '/dev/null chars=ascii_lowercase,digits length=10') }}
-    feature_debug_rdp_pass: "{{ lookup('password', '/dev/null chars=ascii_letters,digits length=24') }}Aa1!"
-
-- name: create RDP debug user
-  ansible.windows.win_user:
-    name: '{{ feature_debug_rdp_user }}'
-    password: '{{ feature_debug_rdp_pass }}'
-    password_never_expires: true
-    state: present
-    groups_action: add
-    groups:
-      - Administrators
-      - Remote Desktop Users
-
-- name: output connection details
+- name: log start time
   debug:
-    msg: >-
-      FEATURE_DEBUG_CONNECTION_DETAILS={{ {
-        'host': ansible_host,
-        'ip': feature_debug_ip,
-        'ssh_port': ansible_port | default(22),
-        'rdp_port': 3389,
-        'rdp_username': feature_debug_rdp_user,
-        'rdp_password': feature_debug_rdp_pass,
-        'admin_username': ansible_user,
-        'admin_password': ansible_password | default(ansible_test_connection_password | default('')),
-      } | to_json | b64encode }}
+    msg: "feature install starting (UTC): {{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ') }}"
 
 - name: install feature
   ansible.windows.win_feature:

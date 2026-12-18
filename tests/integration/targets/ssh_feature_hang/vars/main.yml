@@ -1,0 +1,2 @@
+---
+ansible_ssh_common_args: -o LogLevel=DEBUG3 -E /tmp/ssh-debug.log

@@ -57,33 +57,54 @@ stages:
             inputs:
               targetPath: collections
               artifactName: CollectionRequirements
-  - stage: SSH_Feature_Hang_WinPS
-    displayName: SSH Feature Hang WinPS
+  - stage: Feature_No_Keepalive
+    displayName: Feature No Keepalive
     dependsOn:
       - Dependencies
     jobs:
       - template: templates/matrix.yml
         parameters:
-          nameFormat: 2025 SSH Key 5.1 {0}
-          testFormat: devel/windows/2025/ssh/key/5.1/97/{0}
+          testFormat: devel/windows/{0}
           targets:
-            - test: 1
-            - test: 2
-            - test: 3
-            - test: 4
-            - test: 5
-  - stage: SSH_Feature_Hang_Pwsh_7_6
-    displayName: SSH Feature Hang Pwsh 7.6
+            - name: 2025 5.1 Feature 1
+              test: 2025/ssh/key/5.1/97/1
+            - name: 2025 5.1 Feature 2
+              test: 2025/ssh/key/5.1/97/2
+            - name: 2025 7.6 Feature 1
+              test: 2025/ssh/key/7.6/97/1
+            - name: 2025 7.6 Feature 2
+              test: 2025/ssh/key/7.6/97/2
+  - stage: Feature_Keepalive
+    displayName: Feature Keepalive
     dependsOn:
       - Dependencies
     jobs:
       - template: templates/matrix.yml
         parameters:
-          nameFormat: 2025 SSH Key 7.6 {0}
-          testFormat: devel/windows/2025/ssh/key/7.6/97/{0}
+          testFormat: devel/windows/{0}
           targets:
-            - test: 1
-            - test: 2
-            - test: 3
-            - test: 4
-            - test: 5
+            - name: 2025 5.1 Feature Keepalive 1
+              test: 2025/ssh/key/5.1/96/1
+            - name: 2025 5.1 Feature Keepalive 2
+              test: 2025/ssh/key/5.1/96/2
+            - name: 2025 7.6 Feature Keepalive 1
+              test: 2025/ssh/key/7.6/96/1
+            - name: 2025 7.6 Feature Keepalive 2
+              test: 2025/ssh/key/7.6/96/2
+  - stage: Silent_Sleep
+    displayName: Silent Sleep
+    dependsOn:
+      - Dependencies
+    jobs:
+      - template: templates/matrix.yml
+        parameters:
+          testFormat: devel/windows/{0}
+          targets:
+            - name: 2025 Silent Sleep 1
+              test: 2025/ssh/key/5.1/95/1
+            - name: 2025 Silent Sleep 2
+              test: 2025/ssh/key/5.1/95/2
+            - name: 2022 Silent Sleep 1
+              test: 2022/ssh/key/5.1/95/1
+            - name: 2022 Silent Sleep 2
+              test: 2022/ssh/key/5.1/95/2
