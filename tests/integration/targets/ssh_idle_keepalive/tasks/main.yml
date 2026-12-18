@@ -1,0 +1,8 @@
+---
+- meta: reset_connection
+
+- name: silent sleep 400 seconds
+  ansible.windows.win_shell: Start-Sleep -Seconds 400; 'done'
+  timeout: 500
+  vars:
+    ansible_ssh_common_args: -o ServerAliveInterval=15 -o ServerAliveCountMax=4
