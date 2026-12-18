@@ -64,14 +64,16 @@ stages:
     jobs:
       - template: templates/matrix.yml
         parameters:
-          testFormat: devel/windows/{0}
+          testFormat: devel/{0}
           targets:
             - name: 2022 5.1
-              test: 2022/ssh/key/5.1/97
+              test: windows/2022/ssh/key/5.1/97
             - name: 2025 5.1
-              test: 2025/ssh/key/5.1/97
+              test: windows/2025/ssh/key/5.1/97
             - name: 2025 7.6
-              test: 2025/ssh/key/7.6/97
+              test: windows/2025/ssh/key/7.6/97
+            - name: Ubuntu 24.04
+              test: linux/ubuntu/24.04/95
   - stage: SSH_Idle_Keepalive
     displayName: SSH Idle Keepalive
     dependsOn:
@@ -79,11 +81,13 @@ stages:
     jobs:
       - template: templates/matrix.yml
         parameters:
-          testFormat: devel/windows/{0}
+          testFormat: devel/{0}
           targets:
             - name: 2022 5.1
-              test: 2022/ssh/key/5.1/96
+              test: windows/2022/ssh/key/5.1/96
             - name: 2025 5.1
-              test: 2025/ssh/key/5.1/96
+              test: windows/2025/ssh/key/5.1/96
             - name: 2025 7.6
-              test: 2025/ssh/key/7.6/96
+              test: windows/2025/ssh/key/7.6/96
+            - name: Ubuntu 24.04
+              test: linux/ubuntu/24.04/94
