@@ -1,0 +1,6 @@
+---
+- meta: reset_connection
+
+- name: silent sleep 400 seconds
+  ansible.builtin.command: sleep 400
+  timeout: 500
