@@ -1,0 +1,12 @@
+---
+- meta: reset_connection
+
+- name: log start time
+  debug:
+    msg: "feature install starting (UTC): {{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ') }}"
+
+- name: install feature
+  ansible.windows.win_feature:
+    name: Web-Server
+    state: present
+    include_management_tools: true

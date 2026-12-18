@@ -1,0 +1,19 @@
+---
+- name: run silent sleeps
+  include_tasks: sleep.yml
+  loop:
+    - 200
+    - 270
+    - 330
+    - 420
+  loop_control:
+    loop_var: sleep_seconds
+
+- name: output sleep results
+  debug:
+    var: sleep_results
+
+- name: assert all sleeps completed
+  assert:
+    that:
+      - sleep_results | rejectattr('ok') | list | length == 0
