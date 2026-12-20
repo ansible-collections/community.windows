@@ -71,6 +71,7 @@ Function Export-SecEdit() {
             $result.rc = $export_result.rc
             $result.stdout = $export_result.stdout
             $result.stderr = $export_result.stderr
+            $result.export_log = $export_result.log
             Fail-Json $result "Failed to export secedit.ini file to $($secedit_ini_path)"
         }
 
