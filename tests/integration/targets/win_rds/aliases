@@ -3,3 +3,4 @@ destructive
 win_rds_cap
 win_rds_rap
 win_rds_settings
+needs/target/setup_win_feature

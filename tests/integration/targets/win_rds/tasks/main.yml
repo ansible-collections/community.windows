@@ -9,17 +9,14 @@
   when: ps_version.output[0] is version('6.0', '<')
   block:
   - name: ensure Remote Desktop Gateway services are installed
-    ansible.windows.win_feature:
-      name:
+    include_role:
+      name: setup_win_feature
+    vars:
+      win_feature_name:
       - RDS-Gateway
       - RDS-Licensing
       - RDS-RD-Server
-      state: present
-    register: rds_install
-
-  - name: reboot server if needed
-    ansible.windows.win_reboot:
-    when: rds_install.reboot_required
+      win_feature_state: present
 
   # After a reboot Windows is still configuring the feature, this is a hack to wait until that is finished
   - name: wait for component servicing to be finished
@@ -49,25 +46,19 @@
   always:
   # Server 2008 R2 requires us to remove this first before the other features
   - name: remove the RDS-Gateway feature
-    ansible.windows.win_feature:
-      name: RDS-Gateway
-      state: absent
-    register: rds_uninstall
-
-  - name: reboot after removing RDS-Gateway feature
-    ansible.windows.win_reboot:
-    when: rds_uninstall.reboot_required
+    include_role:
+      name: setup_win_feature
+    vars:
+      win_feature_name: RDS-Gateway
+      win_feature_state: absent
 
   # Now remove the remaining features
   - name: remove installed RDS feature
-    ansible.windows.win_feature:
-      name:
+    include_role:
+      name: setup_win_feature
+    vars:
+      win_feature_name:
       - RDS-Licensing
       - RDS-RD-Server
       - Web-Server  # not part of the initial feature install but RDS-Gateway requires this and it breaks httptester
-      state: absent
-    register: rds_uninstall2
-
-  - name: reboot after feature removal
-    ansible.windows.win_reboot:
-    when: rds_uninstall2.reboot_required
+      win_feature_state: absent

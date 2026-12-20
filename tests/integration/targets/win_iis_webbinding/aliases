@@ -1,1 +1,2 @@
 shippable/windows/group2
+needs/target/setup_win_feature

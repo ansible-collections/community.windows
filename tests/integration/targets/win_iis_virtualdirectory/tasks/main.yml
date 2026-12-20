@@ -7,15 +7,12 @@
   when: ps_version.output[0] < 7
   block:
   - name: ensure IIS features are installed
-    ansible.windows.win_feature:
-      name: Web-Server
-      state: present
-      include_management_tools: True
-    register: feature_install
-
-  - name: reboot after feature install
-    ansible.windows.win_reboot:
-    when: feature_install.reboot_required
+    include_role:
+      name: setup_win_feature
+    vars:
+      win_feature_name: Web-Server
+      win_feature_state: present
+      win_feature_include_management_tools: True
 
     # may be possible that copy corrupts the file
   - name: Get iis configuration checksum
@@ -74,14 +71,10 @@
       that:
         - "stat_result.stat.checksum == copy_result.checksum"
 
-  - name: remove IIS feature if it was installed
-    ansible.windows.win_feature:
-      name: Web-Server
-      state: absent
-      include_management_tools: True
-    when: feature_install is changed
-    register: feature_uninstall
-
-  - name: reboot after removing IIS features
-    ansible.windows.win_reboot:
-    when: feature_uninstall.reboot_required | default(False)
+  - name: remove IIS feature
+    include_role:
+      name: setup_win_feature
+    vars:
+      win_feature_name: Web-Server
+      win_feature_state: absent
+      win_feature_include_management_tools: True
