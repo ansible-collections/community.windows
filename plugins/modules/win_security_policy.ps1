@@ -51,6 +51,101 @@ Function Invoke-SecEdit($arguments) {
     return $return
 }
 
+Function Get-SecEditFailureInfo {
+    $since = (Get-Date).AddMinutes(-10)
+    $info = [Ordered]@{
+        time = (Get-Date).ToString('o')
+    }
+
+    $sdb_path = "$env:SystemRoot\security\database\secedit.sdb"
+    try {
+        $fs = [IO.File]::Open($sdb_path, 'Open', 'Read', 'None')
+        $fs.Dispose()
+        $info.sdb_lock_check = 'not locked'
+    }
+    catch {
+        $info.sdb_lock_check = "$($_.Exception.Message)"
+    }
+
+    try {
+        $info.processes = @(Get-Process | ForEach-Object {
+                $start = $null
+                try { $start = $_.StartTime } catch { $null = $_ }
+                [PSCustomObject]@{ Name = $_.Name; Id = $_.Id; StartTime = $start }
+            } | Sort-Object -Property StartTime -Descending | ForEach-Object {
+                $start = if ($_.StartTime) { $_.StartTime.ToString('o') } else { '' }
+                "$start $($_.Name) ($($_.Id))"
+            })
+    }
+    catch {
+        $info.processes = "Failed: $($_.Exception.Message)"
+    }
+
+    try {
+        $info.running_tasks = @(Get-ScheduledTask | Where-Object State -EQ Running | ForEach-Object {
+                "$($_.TaskPath)$($_.TaskName)"
+            })
+    }
+    catch {
+        $info.running_tasks = "Failed: $($_.Exception.Message)"
+    }
+
+    $info.retries = @(for ($i = 1; $i -le 5; $i++) {
+            Start-Sleep -Seconds 1
+            $retry_path = [IO.Path]::GetTempFileName()
+            Set-Content -LiteralPath $retry_path -Value '' -Encoding Unicode
+            $retry = Invoke-SecEdit -arguments @("/export", "/cfg", $retry_path, "/quiet")
+            $retry_length = (Get-Item -LiteralPath $retry_path).Length
+            Remove-Item -LiteralPath $retry_path -Force
+
+            [Ordered]@{
+                attempt = $i
+                time = (Get-Date).ToString('o')
+                rc = $retry.rc
+                length = $retry_length
+                log = $retry.log
+            }
+            if ($retry.rc -eq 0) {
+                break
+            }
+        })
+
+    $events = @(
+        @{ LogName = 'Microsoft-Windows-GroupPolicy/Operational'; StartTime = $since }
+        @{ LogName = 'Application'; ProviderName = 'SceCli'; StartTime = $since }
+        @{ LogName = 'Application'; ProviderName = 'ESENT'; StartTime = $since }
+    )
+    $event_entries = @(foreach ($filter in $events) {
+            try {
+                Get-WinEvent -FilterHashtable $filter -ErrorAction Stop
+            }
+            catch [Exception] {
+                if ($_.FullyQualifiedErrorId -notlike 'NoMatchingEventsFound*') {
+                    "Failed $($filter.LogName) $($filter.ProviderName): $($_.Exception.Message)"
+                }
+            }
+        })
+    $info.events = @($event_entries | ForEach-Object {
+        if ($_ -is [string]) {
+            $_
+        }
+        else {
+            "$($_.TimeCreated.ToString('o')) $($_.ProviderName) $($_.Id) $($_.LevelDisplayName): $(($_.Message -split "`r?`n")[0])"
+        }
+    } | Sort-Object)
+
+    $log_dir = "$env:SystemRoot\security\logs"
+    $info.security_logs = @(Get-ChildItem -LiteralPath $log_dir -ErrorAction SilentlyContinue | ForEach-Object {
+            "$($_.LastWriteTime.ToString('o')) $($_.Name) $($_.Length)"
+        })
+    $winlogon_log = Join-Path $log_dir 'winlogon.log'
+    if (Test-Path -LiteralPath $winlogon_log) {
+        $info.winlogon_log = @(Get-Content -LiteralPath $winlogon_log -Tail 50)
+    }
+
+    $info
+}
+
 Function Export-SecEdit() {
     # GetTempFileName() will create a file but it doesn't have any content. This is problematic as secedit uses the
     # encoding of the file at /cfg if it exists and because there is no BOM it will export using the "ANSI" encoding.
@@ -72,6 +167,7 @@ Function Export-SecEdit() {
             $result.stdout = $export_result.stdout
             $result.stderr = $export_result.stderr
             $result.export_log = $export_result.log
+            $result.failure_info = Get-SecEditFailureInfo
             Fail-Json $result "Failed to export secedit.ini file to $($secedit_ini_path)"
         }
 
