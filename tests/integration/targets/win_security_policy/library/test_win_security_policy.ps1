@@ -42,8 +42,22 @@ Function ConvertFrom-Ini($file_path) {
 }
 
 $secedit_ini_path = [IO.Path]::GetTempFileName()
-&SecEdit.exe /export /cfg $secedit_ini_path /quiet
+$attempt = 0
+while ($true) {
+    $attempt++
+    $null = & secedit.exe /export /cfg $secedit_ini_path /quiet
+    if ($LASTEXITCODE -eq 0) {
+        break
+    }
+
+    if ($attempt -ge 3) {
+        Remove-Item -LiteralPath $secedit_ini_path -Force
+        Fail-Json $result "Failed to export secedit.ini with rc $LASTEXITCODE"
+    }
+    Start-Sleep -Seconds 1
+}
 $secedit_ini = ConvertFrom-Ini -file_path $secedit_ini_path
+Remove-Item -LiteralPath $secedit_ini_path -Force
 
 if ($secedit_ini.ContainsKey($section)) {
     $result.value = $secedit_ini.$section.$key

@@ -1,0 +1,8 @@
+bugfixes:
+  - >-
+    win_security_policy - Retry exporting the local security policy when ``secedit.exe`` intermittently fails with
+    ``Access is denied.``.
+minor_changes:
+  - >-
+    win_security_policy - Return the ``secedit.exe`` log as ``export_log`` when failing to export the local security
+    policy.
