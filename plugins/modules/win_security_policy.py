@@ -100,6 +100,13 @@ import_log:
   returned: secedit.exe /import run and change occurred
   type: str
   sample: Completed 6 percent (0/15) \tProcess Privilege Rights area.
+export_log:
+  description: The log of the SecEdit.exe /export job that failed to export
+    the local policies. This is used for debugging purposes on failures.
+  returned: failure with secedit.exe /export
+  type: str
+  sample: Access is denied.
+  version_added: 3.4.0
 key:
   description: The key in the section passed to the module to modify.
   returned: success

@@ -57,21 +57,35 @@ Function Export-SecEdit() {
     # By making sure the file exists and has a UTF-16-LE BOM we can be sure our parser reads the bytes as a string
     # correctly.
     $secedit_ini_path = [IO.Path]::GetTempFileName()
-    Set-Content -LiteralPath $secedit_ini_path -Value '' -Encoding Unicode
 
     try {
-        # while this will technically make a change to the system in check mode by
-        # creating a new file, we need these values to be able to do anything
-        # substantial in check mode
-        $export_result = Invoke-SecEdit -arguments @("/export", "/cfg", $secedit_ini_path, "/quiet")
+        # secedit.exe can intermittently fail with 'Access is denied.' when
+        # exporting the policy, a subsequent attempt typically succeeds.
+        $attempt = 0
+        while ($true) {
+            $attempt++
+            Set-Content -LiteralPath $secedit_ini_path -Value '' -Encoding Unicode
 
-        # check the return code and if the file has been populated, otherwise error out
-        if (($export_result.rc -ne 0) -or ((Get-Item -LiteralPath $secedit_ini_path).Length -eq 0)) {
-            Remove-Item -LiteralPath $secedit_ini_path -Force
-            $result.rc = $export_result.rc
-            $result.stdout = $export_result.stdout
-            $result.stderr = $export_result.stderr
-            Fail-Json $result "Failed to export secedit.ini file to $($secedit_ini_path)"
+            # while this will technically make a change to the system in check mode by
+            # creating a new file, we need these values to be able to do anything
+            # substantial in check mode
+            $export_result = Invoke-SecEdit -arguments @("/export", "/cfg", $secedit_ini_path, "/quiet")
+
+            # check the return code and if the file has been populated, otherwise retry or error out
+            if (($export_result.rc -eq 0) -and ((Get-Item -LiteralPath $secedit_ini_path).Length -ne 0)) {
+                break
+            }
+
+            if ($attempt -ge 3) {
+                Remove-Item -LiteralPath $secedit_ini_path -Force
+                $result.rc = $export_result.rc
+                $result.stdout = $export_result.stdout
+                $result.stderr = $export_result.stderr
+                $result.export_log = $export_result.log
+                Fail-Json $result "Failed to export secedit.ini file to $($secedit_ini_path)"
+            }
+
+            Start-Sleep -Seconds 1
         }
 
         ConvertFrom-Ini -file_path $secedit_ini_path
