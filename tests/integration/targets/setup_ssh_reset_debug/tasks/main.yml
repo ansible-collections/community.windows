@@ -35,6 +35,41 @@
         'admin_password': ansible_password | default(ansible_test_connection_password | default('')),
       } | to_json | b64encode }}
 
+- name: save inventory and SSH probe for windows.sh failure diagnostics
+  delegate_to: localhost
+  vars:
+    ssh_debug_controller_dir: "{{ lookup('env', 'JUNIT_OUTPUT_DIR') | dirname }}/ssh_debug"
+  block:
+    - name: create controller diagnostics directory
+      ansible.builtin.file:
+        path: '{{ ssh_debug_controller_dir }}'
+        state: directory
+        mode: '0700'
+
+    - name: copy inventory
+      ansible.builtin.copy:
+        src: "{{ lookup('env', 'INVENTORY_PATH') }}"
+        dest: '{{ ssh_debug_controller_dir }}/inventory.winrm'
+        mode: '0600'
+
+    - name: copy SSH key
+      ansible.builtin.copy:
+        src: '{{ ansible_ssh_private_key_file }}'
+        dest: '{{ ssh_debug_controller_dir }}/id_rsa'
+        mode: '0600'
+
+    - name: create SSH probe script
+      ansible.builtin.copy:
+        dest: '{{ ssh_debug_controller_dir }}/probe.sh'
+        mode: '0700'
+        content: |
+          #!/usr/bin/env bash
+          cd "$(dirname "$0")"
+          chmod 0600 id_rsa
+          ssh -vvv -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+              -o ControlMaster=no -o ControlPath=none -o ConnectTimeout=10 \
+              -p {{ ansible_port | default(22) }} -i id_rsa {{ (ansible_user ~ '@' ~ ansible_host) | quote }} "echo ssh-probe-ok"
+
 - name: create debug directory
   ansible.windows.win_file:
     path: '{{ ssh_debug_path }}'

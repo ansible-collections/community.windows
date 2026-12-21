@@ -82,20 +82,11 @@ stages:
               test: 2025/ssh/key/5.1/2/1
             - name: 2025 SSH 5.1 Group 2 2
               test: 2025/ssh/key/5.1/2/2
-  - stage: SSH_Reset_Stress
-    displayName: SSH Reset Stress
-    dependsOn:
-      - Dependencies
-    jobs:
-      - template: templates/matrix.yml
-        parameters:
-          testFormat: devel/windows/{0}
-          targets:
-            - name: 2025 SSH 7.6 Minimal 1
-              test: 2025/ssh/key/7.6/99/1
-            - name: 2025 SSH 7.6 Minimal 2
-              test: 2025/ssh/key/7.6/99/2
-            - name: 2025 SSH 7.6 Full 1
-              test: 2025/ssh/key/7.6/98/1
-            - name: 2025 SSH 7.6 Full 2
-              test: 2025/ssh/key/7.6/98/2
+            - name: 2025 SSH 5.1 Group 2 3
+              test: 2025/ssh/key/5.1/2/3
+            - name: 2025 SSH 5.1 Group 2 4
+              test: 2025/ssh/key/5.1/2/4
+            - name: 2025 SSH 5.1 Group 2 5
+              test: 2025/ssh/key/5.1/2/5
+            - name: 2025 SSH 5.1 Group 2 6
+              test: 2025/ssh/key/5.1/2/6

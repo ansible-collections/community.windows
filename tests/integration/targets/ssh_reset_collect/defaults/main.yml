@@ -1,0 +1,4 @@
+---
+ssh_debug_path: C:\ansible\ssh_debug
+ssh_collect_artifact_dir: "{{ lookup('env', 'JUNIT_OUTPUT_DIR') | dirname }}/bot/ansible-test-ssh-debug"
+ssh_collect_tail: 400

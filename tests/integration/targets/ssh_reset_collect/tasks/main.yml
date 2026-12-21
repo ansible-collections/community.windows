@@ -1,0 +1,153 @@
+---
+- name: collect debug data over WinRM
+  vars:
+    ansible_connection: winrm
+    ansible_port: 5985
+    ansible_winrm_scheme: http
+    ansible_winrm_transport: ntlm
+    ansible_password: '{{ ansible_test_connection_password }}'
+    ansible_shell_type: powershell
+    ansible_pwsh_interpreter: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+  block:
+    - name: get current sshd and network state
+      ansible.windows.win_powershell:
+        script: |
+          $ErrorActionPreference = 'Continue'
+          $Ansible.Changed = $false
+          $os = Get-CimInstance -ClassName Win32_OperatingSystem
+          $Ansible.Result.boot = $os.LastBootUpTime.ToString('o')
+          $Ansible.Result.now = (Get-Date).ToString('o')
+          $Ansible.Result.service = Get-CimInstance -ClassName Win32_Service -Filter "Name='sshd'" |
+              Select-Object State, Status, ProcessId, ExitCode, ServiceSpecificExitCode, StartMode
+          $Ansible.Result.processes = @(
+              Get-CimInstance -ClassName Win32_Process -Filter "Name LIKE 'sshd%'" | ForEach-Object {
+                  '{0}[{1}] parent={2} created={3} {4}' -f $_.Name, $_.ProcessId, $_.ParentProcessId, $_.CreationDate.ToString('o'), $_.CommandLine
+              })
+          $Ansible.Result.port22 = @(
+              Get-NetTCPConnection -LocalPort 22 -ErrorAction SilentlyContinue | ForEach-Object {
+                  '{0} {1}:{2} -> {3}:{4} pid={5}' -f $_.State, $_.LocalAddress, $_.LocalPort, $_.RemoteAddress, $_.RemotePort, $_.OwningProcess
+              })
+          $tcp = Get-CimInstance -ClassName Win32_PerfRawData_Tcpip_TCPv4
+          $Ansible.Result.tcp = @{
+              ConnectionsReset = $tcp.ConnectionsReset
+              ConnectionFailures = $tcp.ConnectionFailures
+              ConnectionsEstablished = $tcp.ConnectionsEstablished
+          }
+          $Ansible.Result.defender = Get-MpComputerStatus -ErrorAction SilentlyContinue |
+              Select-Object AMProductVersion, AMEngineVersion, AMServiceVersion, NISEngineVersion, AntivirusSignatureVersion, RealTimeProtectionEnabled, NISEnabled
+          $Ansible.Result.defender_services = @(
+              Get-CimInstance -ClassName Win32_Service -Filter "Name='WinDefend' OR Name='WdNisSvc' OR Name='MDCoreSvc' OR Name='Sense'" | ForEach-Object { "$($_.Name)=$($_.State)/$($_.StartMode)" }
+              Get-CimInstance -ClassName Win32_SystemDriver -Filter "Name='WdFilter' OR Name='WdNisDrv' OR Name='WdAiNisDrv' OR Name='WdBoot' OR Name='KslD'" | ForEach-Object { "$($_.Name)=$($_.State)/$($_.StartMode)" }
+          )
+          $Ansible.Result.firewall = @(Get-NetFirewallProfile | ForEach-Object { "$($_.Name) enabled=$($_.Enabled) inbound=$($_.DefaultInboundAction)" })
+
+    - name: get debug log files
+      ansible.windows.win_powershell:
+        parameters:
+          DebugPath: '{{ ssh_debug_path }}'
+          Tail: '{{ ssh_collect_tail }}'
+        script: |
+          param ([string]$DebugPath, [int]$Tail)
+
+          $Ansible.Changed = $false
+          $read = {
+              param ([string]$Path)
+              if (-not (Test-Path -LiteralPath $Path)) {
+                  return @("missing: $Path")
+              }
+              $fs = [IO.File]::Open($Path, 'Open', 'Read', 'ReadWrite, Delete')
+              try {
+                  $sr = [IO.StreamReader]::new($fs)
+                  $sr.ReadToEnd() -split "`r?`n"
+              }
+              finally {
+                  $fs.Dispose()
+              }
+          }
+          $sshdLog = & $read 'C:\ProgramData\ssh\logs\sshd.log'
+          $Ansible.Result.restart_log = @(& $read "$DebugPath\restart.log")
+          $Ansible.Result.progress_log = @(& $read "$DebugPath\progress.log")
+          $Ansible.Result.watch_log = @(& $read "$DebugPath\watch.log" | Select-Object -Last $Tail)
+          $Ansible.Result.watch_log_notable = @(& $read "$DebugPath\watch.log" |
+              Where-Object { $_ -match 'EVENT|DEFENDER|WFP|error|\(\+[1-9]' } | Select-Object -Last $Tail)
+          $Ansible.Result.sshd_log_errors = @($sshdLog |
+              Where-Object { $_ -match 'error|fatal|fail|reset|Disconnect|Connection closed|Connection from|exited|terminat' } |
+              Select-Object -Last $Tail)
+          $Ansible.Result.sshd_log_tail = @($sshdLog | Select-Object -Last $Tail)
+
+    - name: get event logs since boot
+      ansible.windows.win_powershell:
+        script: |
+          $Ansible.Changed = $false
+          $boot = (Get-CimInstance -ClassName Win32_OperatingSystem).LastBootUpTime
+          $format = {
+              process {
+                  '{0:o} {1} [{2}] {3} {4}: {5}' -f $_.TimeCreated, $_.LevelDisplayName, $_.LogName, $_.Id, $_.ProviderName,
+                      ((($_.Message -split "`r?`n") | Where-Object { $_ }) -join ' | ')
+              }
+          }
+          $get = {
+              param ([hashtable]$Filter)
+              $Filter.StartTime = $boot
+              @(Get-WinEvent -FilterHashtable $Filter -ErrorAction SilentlyContinue | Sort-Object -Property TimeCreated | & $format)
+          }
+          $Ansible.Result.scm = & $get @{ LogName = 'System'; ProviderName = 'Service Control Manager' }
+          $Ansible.Result.system_warnings = & $get @{ LogName = 'System'; Level = 1, 2, 3 }
+          $Ansible.Result.application_warnings = & $get @{ LogName = 'Application'; Level = 1, 2, 3 }
+          $Ansible.Result.defender = & $get @{ LogName = 'Microsoft-Windows-Windows Defender/Operational' }
+          $Ansible.Result.openssh = & $get @{ LogName = 'OpenSSH/Operational' }
+
+    - name: archive debug files and event logs
+      ansible.windows.win_powershell:
+        parameters:
+          DebugPath: '{{ ssh_debug_path }}'
+        script: |
+          param ([string]$DebugPath)
+
+          $staging = Join-Path $env:TEMP "ssh_debug_collect"
+          if (Test-Path -LiteralPath $staging) {
+              Remove-Item -LiteralPath $staging -Recurse -Force
+          }
+          $null = New-Item -Path $staging -ItemType Directory
+          $files = @(
+              Get-ChildItem -LiteralPath $DebugPath -File -ErrorAction SilentlyContinue
+              Get-ChildItem -LiteralPath C:\ProgramData\ssh\logs -File -ErrorAction SilentlyContinue
+              Get-Item -LiteralPath C:\ProgramData\ssh\sshd_config -ErrorAction SilentlyContinue
+          )
+          foreach ($file in $files) {
+              try {
+                  $src = [IO.File]::Open($file.FullName, 'Open', 'Read', 'ReadWrite, Delete')
+                  try {
+                      $dst = [IO.File]::Create((Join-Path $staging $file.Name))
+                      try { $src.CopyTo($dst) } finally { $dst.Dispose() }
+                  }
+                  finally {
+                      $src.Dispose()
+                  }
+              }
+              catch {
+                  $Ansible.Result.errors += @("copy $($file.FullName): $_")
+              }
+          }
+          $logs = @{
+              'System.evtx' = 'System'
+              'Application.evtx' = 'Application'
+              'Defender.evtx' = 'Microsoft-Windows-Windows Defender/Operational'
+              'OpenSSH.evtx' = 'OpenSSH/Operational'
+          }
+          foreach ($kvp in $logs.GetEnumerator()) {
+              $out = wevtutil.exe epl $kvp.Value (Join-Path $staging $kvp.Key) 2>&1
+              if ($LASTEXITCODE) {
+                  $Ansible.Result.errors += @("wevtutil $($kvp.Value): $out")
+              }
+          }
+          $zip = Join-Path $env:TEMP 'ssh_debug_collect.zip'
+          Compress-Archive -Path "$staging\*" -DestinationPath $zip -Force
+          $Ansible.Result.zip = $zip
+      register: ssh_collect_archive
+
+    - name: fetch debug archive into the bot results artifact
+      ansible.builtin.fetch:
+        src: '{{ ssh_collect_archive.result.zip }}'
+        dest: '{{ ssh_collect_artifact_dir }}/ssh_debug_collect.zip'
+        flat: true

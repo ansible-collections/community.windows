@@ -20,7 +20,16 @@ stage="${S:-prod}"
 provider="${P:-default}"
 
 # shellcheck disable=SC2086
-ansible-test windows-integration --color -vvvv --display-traceback always "${target}" ${COVERAGE:+"$COVERAGE"} ${UNSTABLE:+"$UNSTABLE"} \
+if ! ansible-test windows-integration --color -vvvv --display-traceback always "${target}" ${COVERAGE:+"$COVERAGE"} ${UNSTABLE:+"$UNSTABLE"} \
     --controller "docker:default" \
     --target "remote:windows/${version},connection=${connection}+${connection_setting},provider=${provider},powershell=${powershell}" \
-    --remote-terminate success --remote-stage "${stage}"
+    --remote-terminate success --remote-stage "${stage}"; then
+    diag="${PWD}/tests/output/ssh_debug"
+    if [ -f "${diag}/inventory.winrm" ]; then
+        bash "${diag}/probe.sh" || true
+        ansible-test windows-integration --color -vvv --display-traceback always ssh_reset_collect \
+            --controller "docker:default" \
+            --target "inventory:${diag}/inventory.winrm" || true
+    fi
+    exit 1
+fi
