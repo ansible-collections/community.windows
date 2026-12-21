@@ -6,10 +6,16 @@
   vars:
     ansible_pwsh_interpreter: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
 
+# Have seen a very rare race condition where Restart-Service failed but the
+# service had restarted. A retry should be enough to avoid false failures.
 - name: restart sshd after env var was updated by chocolatey
   win_service:
     name: sshd
     state: restarted
+  register: sshd_restart
+  until: sshd_restart is successful
+  retries: 3
+  delay: 2
   when: ansible_connection == 'ssh'
 
 - meta: reset_connection
