@@ -1,0 +1,7 @@
+---
+- name: log group2 debug setup complete
+  ansible.windows.win_powershell:
+    parameters:
+      Path: '{{ ssh_debug_path }}\progress.log'
+      Message: 'group2 debug setup complete'
+    script: '{{ ssh_debug_progress_script }}'

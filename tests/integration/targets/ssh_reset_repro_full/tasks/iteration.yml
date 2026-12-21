@@ -1,0 +1,22 @@
+---
+- name: log iteration start
+  ansible.windows.win_powershell:
+    parameters:
+      Path: '{{ ssh_debug_path }}\progress.log'
+      Message: 'iteration {{ repro_iteration }} start'
+    script: '{{ ssh_debug_progress_script }}'
+
+- name: run win_nssm tests
+  include_role:
+    name: win_nssm
+
+- name: log between roles
+  ansible.windows.win_powershell:
+    parameters:
+      Path: '{{ ssh_debug_path }}\progress.log'
+      Message: 'iteration {{ repro_iteration }} win_nssm done, starting win_pester'
+    script: '{{ ssh_debug_progress_script }}'
+
+- name: run win_pester tests
+  include_role:
+    name: win_pester
