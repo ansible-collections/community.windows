@@ -6,6 +6,45 @@
   vars:
     ansible_pwsh_interpreter: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
 
+# Older sshd versions don't pick up env var changes on a new connection.
+# Broadcast WM_SETTINGCHANGE like win_environment does for sshd to update
+# the env var set before we reset the socket.
+- name: Broadcast env var change for sshd to pick up Chocolatey env vars
+  ansible.windows.win_powershell:
+    script: |
+      $ErrorActionPreference = 'Stop'
+      $Ansible.Changed = $false
+
+      Add-Type -Namespace Ansible.Test -Name NativeMethods -MemberDefinition @'
+      [DllImport("User32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+      public static extern IntPtr SendMessageTimeoutW(
+          IntPtr hWnd,
+          uint Msg,
+          UIntPtr wParam,
+          string lParam,
+          uint fuFlags,
+          uint uTimeout,
+          out UIntPtr lpdwResult);
+      '@
+
+      $HWND_BROADCAST = [IntPtr]0xFFFF
+      $WM_SETTINGCHANGE = 0x001A
+      $SMTO_ABORTIFHUNG = 0x0002
+      $result = [UIntPtr]::Zero
+      $res = [Ansible.Test.NativeMethods]::SendMessageTimeoutW(
+          $HWND_BROADCAST,
+          $WM_SETTINGCHANGE,
+          [UIntPtr]::Zero,
+          "Environment",
+          $SMTO_ABORTIFHUNG,
+          5000,
+          [ref]$result)
+      $err = [System.Runtime.InteropServices.Marshal]::GetLastWin32Error()
+      if ($res -eq [IntPtr]::Zero) {
+          throw [System.ComponentModel.Win32Exception]::new($err)
+      }
+  when: ansible_connection == 'ssh'
+
 # Resetting only for SSH but other connection plugins are no-op anyway.
 - name: Reset SSH socket for Chocolatey env vars to propagate to new tasks
   meta: reset_connection
