@@ -10,6 +10,10 @@
   win_service:
     name: sshd
     state: restarted
+  register: sshd_restart
+  until: sshd_restart is successful
+  retries: 3
+  delay: 2
   when: ansible_connection == 'ssh'
 
 - meta: reset_connection

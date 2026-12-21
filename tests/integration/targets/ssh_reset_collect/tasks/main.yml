@@ -7,7 +7,7 @@
     ansible_winrm_transport: ntlm
     ansible_password: '{{ ansible_test_connection_password }}'
     ansible_shell_type: powershell
-    ansible_pwsh_interpreter: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
+    ansible_pwsh_interpreter: powershell
   block:
     - name: get current sshd and network state
       ansible.windows.win_powershell:
