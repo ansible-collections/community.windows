@@ -3,18 +3,13 @@
     AnsibleVhdx: '{{ remote_tmp_dir }}\AnsiblePart.vhdx'
 
 - name: Install FS-Data-Deduplication
-  ansible.windows.win_feature:
-    name: FS-Data-Deduplication
-    include_sub_features: true
-    state: present
-  register: data_dedup_feat_reg
-
-- name: Reboot windows after the feature has been installed
-  ansible.windows.win_reboot:
-    reboot_timeout: 3600
-  when:
-    - data_dedup_feat_reg.success
-    - data_dedup_feat_reg.reboot_required
+  include_role:
+    name: setup_win_feature
+  vars:
+    win_feature_name: FS-Data-Deduplication
+    win_feature_include_sub_features: true
+    win_feature_state: present
+    win_feature_reboot_timeout: 3600
 
 - name: Copy VHDX scripts
   ansible.windows.win_template:

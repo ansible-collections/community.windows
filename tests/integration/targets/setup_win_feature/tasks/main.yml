@@ -1,0 +1,23 @@
+---
+# Feature installs can run for over 4 minutes without any output, which is
+# longer than the CI network's idle timeout for SSH connections. The connection
+# is reset so a new ControlPersist master is created with SSH keepalives
+# enabled. This can be removed once ansible-test sets these options itself.
+# https://github.com/ansible/ansible/pull/88090
+- meta: reset_connection
+
+- name: set Windows feature {{ win_feature_name }} to {{ win_feature_state | default("present") }}
+  ansible.windows.win_feature:
+    name: '{{ win_feature_name }}'
+    state: '{{ win_feature_state | default("present") }}'
+    include_sub_features: '{{ win_feature_include_sub_features | default(omit) }}'
+    include_management_tools: '{{ win_feature_include_management_tools | default(omit) }}'
+  register: _setup_win_feature_result
+  vars:
+    ansible_ssh_extra_args: >-
+      {{ (hostvars[inventory_hostname]['ansible_ssh_extra_args'] | default('') ~ ' -o ServerAliveInterval=15 -o ServerAliveCountMax=4') | trim }}
+
+- name: reboot after changing Windows feature {{ win_feature_name }}
+  ansible.windows.win_reboot:
+    reboot_timeout: '{{ win_feature_reboot_timeout | default(omit) }}'
+  when: _setup_win_feature_result.reboot_required

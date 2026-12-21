@@ -43,12 +43,9 @@
       - "{{ thumbprint_wc.stdout_lines[0] | default('') }}"
 
   - name: remove IIS features after test
-    ansible.windows.win_feature:
-      name: Web-Server
-      state: absent
-      include_management_tools: True
-    register: feature_uninstall
-
-  - name: reboot after feature uninstall
-    ansible.windows.win_reboot:
-    when: feature_uninstall.reboot_required | default(false)
+    include_role:
+      name: setup_win_feature
+    vars:
+      win_feature_name: Web-Server
+      win_feature_state: absent
+      win_feature_include_management_tools: True
