@@ -7,9 +7,11 @@
     script: '{{ ssh_debug_progress_script }}'
 
 - name: restart sshd
-  ansible.windows.win_service:
-    name: sshd
-    state: restarted
+  ansible.windows.win_powershell:
+    parameters:
+      Path: '{{ ssh_debug_path }}\restart.log'
+      Label: 'iteration {{ repro_iteration }}'
+    script: '{{ ssh_debug_restart_script }}'
 
 - meta: reset_connection
 

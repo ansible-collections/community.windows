@@ -114,9 +114,11 @@
       Start-ScheduledTask -TaskName $name
 
 - name: restart sshd to apply the logging config
-  ansible.windows.win_service:
-    name: sshd
-    state: restarted
+  ansible.windows.win_powershell:
+    parameters:
+      Path: '{{ ssh_debug_path }}\restart.log'
+      Label: 'setup'
+    script: '{{ ssh_debug_restart_script }}'
 
 - meta: reset_connection
 

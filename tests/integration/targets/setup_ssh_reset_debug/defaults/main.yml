@@ -10,3 +10,76 @@ ssh_debug_progress_script: |
   $line = "{0} {1} | sshd: {2}" -f (Get-Date -Format o), $Message, ($procs -join ' ')
   Add-Content -LiteralPath $Path -Value $line
   $line
+
+ssh_debug_restart_script: |
+  param ([string]$Path, [string]$Label)
+
+  $Ansible.Changed = $true
+  $boot = (Get-CimInstance -ClassName Win32_OperatingSystem).LastBootUpTime
+  $entries = [System.Collections.Generic.List[string]]::new()
+  $log = {
+      param ([string]$Message)
+      $uptime = [int]((Get-Date) - $boot).TotalSeconds
+      $line = '{0} uptime={1}s restart {2}: {3}' -f (Get-Date -Format o), $uptime, $Label, $Message
+      $entries.Add($line)
+      Add-Content -LiteralPath $Path -Value $line
+  }
+  $wait = {
+      param ([string]$Target)
+      $last = $null
+      $deadline = (Get-Date).AddSeconds(60)
+      while ((Get-Date) -lt $deadline) {
+          $svc.Refresh()
+          if ($svc.Status -ne $last) {
+              $last = $svc.Status
+              & $log "status=$last"
+          }
+          if ($last -eq $Target) {
+              return
+          }
+          Start-Sleep -Milliseconds 200
+      }
+      & $log "timed out waiting for $Target"
+  }
+  $start = Get-Date
+
+  $svc = Get-Service -Name sshd
+  & $log "before status=$($svc.Status)"
+
+  $Ansible.Result.stop_failed = $false
+  try {
+      $svc.Stop()
+      & $log 'Stop() ok'
+  }
+  catch {
+      $Ansible.Result.stop_failed = $true
+      $inner = $_.Exception
+      $chain = @(while ($inner) {
+          $code = if ($inner -is [System.ComponentModel.Win32Exception]) { " code=$($inner.NativeErrorCode)" } else { '' }
+          "$($inner.GetType().FullName)$code '$($inner.Message)'"
+          $inner = $inner.InnerException
+      })
+      & $log "STOP FAILED: $($chain -join ' -> ')"
+  }
+  & $wait Stopped
+
+  try {
+      $svc.Start()
+      & $log 'Start() ok'
+  }
+  catch {
+      & $log "START FAILED: $($_.Exception.Message)"
+  }
+  & $wait Running
+
+  if ($Ansible.Result.stop_failed) {
+      $Ansible.Result.scm_events = @(
+          Get-WinEvent -FilterHashtable @{
+              LogName = 'System'
+              ProviderName = 'Service Control Manager'
+              StartTime = $start.AddSeconds(-30)
+          } -ErrorAction SilentlyContinue |
+              Sort-Object -Property TimeCreated |
+              ForEach-Object { '{0:o} {1} {2}' -f $_.TimeCreated, $_.Id, (($_.Message -split "`r?`n") -join ' ') })
+  }
+  $Ansible.Result.log = $entries

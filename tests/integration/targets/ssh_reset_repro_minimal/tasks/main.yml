@@ -16,3 +16,15 @@
       Path: '{{ ssh_debug_path }}\progress.log'
       Message: 'all iterations complete'
     script: '{{ ssh_debug_progress_script }}'
+
+- name: summarise restart results
+  ansible.windows.win_powershell:
+    parameters:
+      Path: '{{ ssh_debug_path }}\restart.log'
+    script: |
+      param ([string]$Path)
+
+      $Ansible.Changed = $false
+      $lines = Get-Content -LiteralPath $Path
+      $Ansible.Result.stop_failures = @($lines | Where-Object { $_ -like '*STOP FAILED*' })
+      $Ansible.Result.restarts = @($lines | Where-Object { $_ -like '*before status=*' }).Count
