@@ -6,13 +6,9 @@
   vars:
     ansible_pwsh_interpreter: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe
 
-- name: restart sshd after env var was updated by chocolatey
-  win_service:
-    name: sshd
-    state: restarted
-  when: ansible_connection == 'ssh'
-
-- meta: reset_connection
+# Resetting only for SSH but other connection plugins are no-op anyway.
+- name: Reset SSH socket for Chocolatey env vars to propagate to new tasks
+  meta: reset_connection
 
 - name: ensure testing folder exists
   ansible.windows.win_file:
